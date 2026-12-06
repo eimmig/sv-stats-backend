@@ -2687,6 +2687,47 @@
       ],
       "jira": "SV-866",
       "evidence": "Entregue em 2026-11-16 (feature/SV-866, PR #137). DELETE /api/v1/admin/tenants/{slug}: DROP SCHEMA, KnownDimensions.forget, SCAN/DEL de tenant:{slug}:* no Redis (teste confirma que chave de outra organizacao com prefixo parecido fica); 204 idempotente, 422, 401. ./init.sh verde. Auto-revisao (Delivery Reviewer e Test Suite Auditor em modo curto, independencia reduzida)."
+    },
+    {
+      "id": "feat-043",
+      "name": "Metricas Prometheus no stats-service",
+      "goal": "Expor latencia, acerto do cache e atraso do processamento de eventos.",
+      "scope": "micrometer-registry-prometheus, endpoint de metricas fora do ingress publico; hit/miss do cache e atraso evento -> fato.",
+      "description": "Levantamento de lacunas para virar produto (2026-12-05). Lacuna 11.",
+      "dependencies": [],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
+    },
+    {
+      "id": "feat-044",
+      "name": "Fato por selecao e detalhamento por escolha e linha",
+      "goal": "Estatistica correta para multiplas e detalhamento de cada mercado por escolha e linha.",
+      "scope": "Consumir BetCreated/BetSettled v2 aceitando v1 durante a transicao; fact_bet continua no grao do bilhete (ROI, lucro, banca, drawdown exatos), com cada dimensao igual a das pernas quando todas coincidem e 'Multiplos' quando diferem; fact_selection no grao da perna (volume e taxa de acerto por esporte, liga, mercado, escolha e linha, sem dinheiro); ROI por linha so das apostas simples; endpoint de detalhamento mercado -> escolha e linha; reprocessamento dos dados existentes.",
+      "description": "Apostas multiplas e linha (pedido do usuario, 2026-12-05). Decisoes do usuario em 2026-12-05: bilhete com uma ou mais selecoes (simples = uma selecao); odd por perna opcional; PRE/LIVE fica no bilhete; liquidacao tambem pelo valor de retorno (linha asiatica de quarto e cashout); Telegram aceita multipla. Lucro de multipla nao se reparte entre pernas sem inventar numero; contar a multipla em cada esporte das pernas faria os totais por esporte passarem do total geral. Depende da remodelagem (feat-045): a fact_selection nasce com placed_date_key e settled_date_key.",
+      "dependencies": [
+        "feat-045"
+      ],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
+    },
+    {
+      "id": "feat-045",
+      "name": "Remodelagem do modelo dimensional: chave de data, duas datas e fim da agregada diaria",
+      "goal": "Modelo dimensional com chave de data inteira, data da aposta e da liquidacao na fato, e consultas rapidas sem a tabela agregada diaria.",
+      "scope": "dim_date com chave inteira yyyymmdd, data completa e atributos (semana, dia da semana, fim de semana, mes, trimestre, ano); fact_bet com placed_date_key e settled_date_key (mesma dimensao em dois papeis) e indices nelas; dim_time (hora) opcional, decidir no Plan Reviewer; consultas filtrando a chave direto na fato, sem join nem make_date; agregacoes do dashboard numa passada (GROUPING SETS ou equivalente) em vez de 9 consultas; periodo do dashboard pela data da liquidacao (pendentes nao entram, como hoje); remover agg_daily_segment, agg_dirty_day, o trigger, DailyAggregateRefreshScheduler e a estatistica dim_date_day se a medicao cumprir o RNF03 sem eles (se nao cumprir, a agregada fica e o motivo vai para o vault); obter settledAt das apostas ja liquidadas para a carga (decidir no Plan Reviewer: reemissao dos eventos pelo bets-service ou carga a partir dele; se envolver o bets, vira feature la); chaves de cache e reprocessamento das organizacoes existentes; conferir se a interface precisa dizer que o periodo e o da liquidacao; atualizar docs/modelo-de-dados.md e docs/services/stats-service.md.",
+      "description": "Remodelagem do modelo dimensional (pedido do usuario, 2026-12-05). O usuario avaliou o data warehouse como mal arquitetado. Conferido no codigo: dim_date com chave UUID aleatoria e sem coluna de data, 15 consultas de FactBetSpringDataRepository filtrando por make_date(year, month, day) com join (remendo da CREATE STATISTICS dim_date_day na feat-039); agg_daily_segment (feat-036/037) com trigger, agg_dirty_day, agendador de 60 s com advisory lock e dois caminhos de leitura, criada para o RNF03 quando a lentidao vinha das 9 consultas com o join de data, nao do volume (100 mil linhas por organizacao); fato com uma data so (betDate; settledAt so entra quando BetSettled chega antes de BetCreated, gravando a data errada) e sem hora. Decisao do usuario em 2026-12-05: o periodo do dashboard passa a filtrar pela data da liquidacao.",
+      "dependencies": [],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
     }
   ]
 }
