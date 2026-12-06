@@ -98,9 +98,9 @@ class WorkedExampleIntegrationTest extends TenantSchemaIntegrationSupport {
 			UUID houseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
 			UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
 			for (int i = 0; i < bets.length; i++) {
-				UUID dateId = DimDateFixtures.ensure(dimDateRepository, i + 1, 9, 2026, 3, WEEKDAYS[i]);
+				int dateId = DimDateFixtures.ensure(dimDateRepository, i + 1, 9, 2026);
 				BetStatus status = (BetStatus) bets[i][3];
-				factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, houseId, sportId, leagueId, marketId,
+				factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, dateId, houseId, sportId, leagueId, marketId,
 						null, null, null, new BigDecimal((String) bets[i][0]), new BigDecimal((String) bets[i][1]),
 						new BigDecimal((String) bets[i][2]), status == BetStatus.WON, status, null, 1));
 			}

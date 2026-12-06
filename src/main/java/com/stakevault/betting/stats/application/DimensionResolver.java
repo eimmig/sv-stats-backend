@@ -1,7 +1,6 @@
 package com.stakevault.betting.stats.application;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Optional;
 import java.util.UUID;
@@ -81,17 +80,10 @@ public class DimensionResolver {
 	 */
 	public static final ZoneId CALENDAR_ZONE = ZoneId.of("America/Sao_Paulo");
 
-	public UUID resolveDate(Instant instant) {
-		LocalDate date = instant.atZone(CALENDAR_ZONE).toLocalDate();
-		return dateRepository.findByDayAndMonthAndYear(date.getDayOfMonth(), date.getMonthValue(), date.getYear())
-				.map(DimDate::id)
-				.orElseGet(() -> {
-					dateRepository.insertIfAbsent(new DimDate(UUID.randomUUID(), date.getDayOfMonth(),
-							date.getMonthValue(), date.getYear(), quarterOf(date), date.getDayOfWeek().name()));
-					return dateRepository
-							.findByDayAndMonthAndYear(date.getDayOfMonth(), date.getMonthValue(), date.getYear())
-							.orElseThrow().id();
-				});
+	public int resolveDate(Instant instant) {
+		DimDate date = DimDate.of(instant.atZone(CALENDAR_ZONE).toLocalDate());
+		dateRepository.insertIfAbsent(date);
+		return date.dateKey();
 	}
 
 	public UUID resolveTeam(UUID id, String name, UUID sportId) {
@@ -105,9 +97,5 @@ public class DimensionResolver {
 		UUID resolvedId = id != null ? id : UUID.randomUUID();
 		teamRepository.insertIfAbsent(new DimTeam(resolvedId, name, sportId));
 		return teamRepository.findByNameAndSportId(name, sportId).map(DimTeam::id).orElse(resolvedId);
-	}
-
-	private static int quarterOf(LocalDate date) {
-		return ((date.getMonthValue() - 1) / 3) + 1;
 	}
 }

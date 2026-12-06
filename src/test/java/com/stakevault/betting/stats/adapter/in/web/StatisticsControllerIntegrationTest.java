@@ -95,8 +95,8 @@ class StatisticsControllerIntegrationTest extends TenantSchemaIntegrationSupport
 			UUID houseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
 			UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
 			UUID leagueId = dimLeagueRepository.save(new DimLeague(UUID.randomUUID(), "League")).id();
-			UUID dateId = DimDateFixtures.ensure(dimDateRepository, 6, 9, 2026, 3, "SUNDAY");
-			factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, houseId, sportId, leagueId, marketId, null,
+			int dateId = DimDateFixtures.ensure(dimDateRepository, 6, 9, 2026);
+			factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, dateId, houseId, sportId, leagueId, marketId, null,
 					null, null, BigDecimal.valueOf(100), null, BigDecimal.valueOf(50), true, BetStatus.WON, betType,
 					1));
 			return sportId;
@@ -137,11 +137,11 @@ class StatisticsControllerIntegrationTest extends TenantSchemaIntegrationSupport
 			UUID houseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
 			UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
 			UUID leagueId = dimLeagueRepository.save(new DimLeague(UUID.randomUUID(), "League")).id();
-			UUID dateId = DimDateFixtures.ensure(dimDateRepository, 6, 9, 2026, 3, "SUNDAY");
-			factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, houseId, sportId, leagueId, marketId, null,
+			int dateId = DimDateFixtures.ensure(dimDateRepository, 6, 9, 2026);
+			factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, dateId, houseId, sportId, leagueId, marketId, null,
 					null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(2.0), BigDecimal.valueOf(100), true,
 					BetStatus.WON, null, 1));
-			factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, houseId, sportId, leagueId, marketId, null,
+			factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, dateId, houseId, sportId, leagueId, marketId, null,
 					null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(1.6), BigDecimal.valueOf(-100), false,
 					BetStatus.LOST, null, 1));
 		}
@@ -192,10 +192,10 @@ class StatisticsControllerIntegrationTest extends TenantSchemaIntegrationSupport
 			UUID houseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
 			UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
 			UUID leagueId = dimLeagueRepository.save(new DimLeague(UUID.randomUUID(), "League")).id();
-			UUID dateId = DimDateFixtures.ensure(dimDateRepository, 6, 9, 2026, 3, "SUNDAY");
+			int dateId = DimDateFixtures.ensure(dimDateRepository, 6, 9, 2026);
 			UUID team1 = dimTeamRepository.save(new DimTeam(UUID.randomUUID(), "Flamengo", sportId)).id();
 			UUID team2 = dimTeamRepository.save(new DimTeam(UUID.randomUUID(), "Vasco", sportId)).id();
-			factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, houseId, sportId, leagueId, marketId, null,
+			factBetRepository.save(new FactBet(UUID.randomUUID(), dateId, dateId, houseId, sportId, leagueId, marketId, null,
 					team1, team2, BigDecimal.valueOf(100), null, BigDecimal.valueOf(50), true, BetStatus.WON, null,
 					1));
 		}

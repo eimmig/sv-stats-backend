@@ -25,7 +25,6 @@ import com.stakevault.betting.stats.domain.port.in.BetCreatedEvent;
 import com.stakevault.betting.stats.domain.port.in.BetSettledEvent;
 import com.stakevault.betting.stats.domain.port.in.ProcessBetEventUseCase;
 import com.stakevault.betting.stats.domain.port.in.ProvisionTenantSchemaUseCase;
-import com.stakevault.betting.stats.domain.port.out.DimDateRepository;
 import com.stakevault.betting.stats.domain.port.out.FactBetRepository;
 import com.stakevault.betting.stats.support.TenantSchemaIntegrationSupport;
 
@@ -36,16 +35,14 @@ class ProcessBetEventConcurrencyIntegrationTest extends TenantSchemaIntegrationS
 	private static final long TIMEOUT_SECONDS = 30;
 
 	private final ProcessBetEventUseCase processBetEvent;
-	private final DimDateRepository dimDateRepository;
 
 	@MockitoSpyBean
 	private FactBetRepository factBetRepository;
 
 	ProcessBetEventConcurrencyIntegrationTest(ProvisionTenantSchemaUseCase provisionTenantSchema,
-			JdbcTemplate jdbcTemplate, ProcessBetEventUseCase processBetEvent, DimDateRepository dimDateRepository) {
+			JdbcTemplate jdbcTemplate, ProcessBetEventUseCase processBetEvent) {
 		super(provisionTenantSchema, jdbcTemplate);
 		this.processBetEvent = processBetEvent;
-		this.dimDateRepository = dimDateRepository;
 	}
 
 	@Test
@@ -120,13 +117,12 @@ class ProcessBetEventConcurrencyIntegrationTest extends TenantSchemaIntegrationS
 	private void assertFinalRow(UUID betId) {
 		try (var _ = TenantContextScope.open(schema)) {
 			FactBet row = factBetRepository.findById(betId).orElseThrow();
-			UUID betDateId = dimDateRepository.findByDayAndMonthAndYear(6, 9, 2026).orElseThrow().id();
-
 			assertThat(row.status()).isEqualTo(BetStatus.WON);
 			assertThat(row.profit()).isEqualByComparingTo(BigDecimal.valueOf(50));
 			assertThat(row.isWin()).isTrue();
 			assertThat(row.betType()).isEqualTo(BetType.LIVE);
-			assertThat(row.dateId()).isEqualTo(betDateId);
+			assertThat(row.placedDateKey()).isEqualTo(20260906);
+			assertThat(row.settledDateKey()).isEqualTo(20261015);
 			assertThat(row.team1Id()).isNotNull();
 		}
 	}

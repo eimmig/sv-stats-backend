@@ -17,7 +17,6 @@ import com.stakevault.betting.stats.domain.port.in.BetCreatedEvent;
 import com.stakevault.betting.stats.domain.port.in.BetSettledEvent;
 import com.stakevault.betting.stats.domain.port.in.ProcessBetEventUseCase;
 import com.stakevault.betting.stats.domain.port.in.ProvisionTenantSchemaUseCase;
-import com.stakevault.betting.stats.domain.port.out.DimDateRepository;
 import com.stakevault.betting.stats.domain.port.out.FactBetRepository;
 import com.stakevault.betting.stats.support.TenantSchemaIntegrationSupport;
 
@@ -28,15 +27,12 @@ class ProcessBetEventOrderIndependenceIntegrationTest extends TenantSchemaIntegr
 
 	private final ProcessBetEventUseCase processBetEvent;
 	private final FactBetRepository factBetRepository;
-	private final DimDateRepository dimDateRepository;
 
 	ProcessBetEventOrderIndependenceIntegrationTest(ProvisionTenantSchemaUseCase provisionTenantSchema,
-			JdbcTemplate jdbcTemplate, ProcessBetEventUseCase processBetEvent, FactBetRepository factBetRepository,
-			DimDateRepository dimDateRepository) {
+			JdbcTemplate jdbcTemplate, ProcessBetEventUseCase processBetEvent, FactBetRepository factBetRepository) {
 		super(provisionTenantSchema, jdbcTemplate);
 		this.processBetEvent = processBetEvent;
 		this.factBetRepository = factBetRepository;
-		this.dimDateRepository = dimDateRepository;
 	}
 
 	@Test
@@ -67,9 +63,8 @@ class ProcessBetEventOrderIndependenceIntegrationTest extends TenantSchemaIntegr
 
 	private void assertFinalRow(UUID betId) {
 		FactBet row = factBetRepository.findById(betId).orElseThrow();
-		UUID betDateId = dimDateRepository.findByDayAndMonthAndYear(6, 9, 2026).orElseThrow().id();
-
-		assertThat(row.dateId()).isEqualTo(betDateId);
+		assertThat(row.placedDateKey()).isEqualTo(20260906);
+		assertThat(row.settledDateKey()).isEqualTo(20261015);
 		assertThat(row.betType()).isEqualTo(BetType.LIVE);
 		assertThat(row.status()).isEqualTo(BetStatus.WON);
 		assertThat(row.profit()).isEqualByComparingTo(BigDecimal.valueOf(50));

@@ -2779,6 +2779,19 @@
       ],
       "jira": "SV-876",
       "evidence": ""
+    },
+    {
+      "id": "feat-046",
+      "name": "Data da aposta editada depois da liquidacao chega ao stats",
+      "description": "Achado do /code-review da feat-045.1 (2026-12-06), pre-existente: quando a data de uma aposta ja liquidada e corrigida no bets-service, BetService.update publica so BetSettled, cujo payload nao tem betDate. O stats mantem existing.placedDateKey e fact_bet.placed_date_key fica divergente do OLTP para sempre. Corrigir com betDate no BetSettled (contrato v2, coordenar com bets feat-031.3 e as notas do vault dos dois servicos) ou publicando tambem BetCreated na edicao. Definicao de pronto: teste mostra placed_date_key atualizado apos editar a data de aposta liquidada.",
+      "dependencies": [
+        "feat-045"
+      ],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
     }
   ]
 }
