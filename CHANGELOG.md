@@ -7,6 +7,10 @@ por serviço"). O "porquê" de cada mudança vive na issue e na mensagem de comm
 
 ## [Unreleased]
 - Dia da aposta na dimensao de data passa a ser o dia em Brasilia (America/Sao_Paulo), nao em UTC: aposta feita depois das 21h caia no dia seguinte e sumia do filtro "Hoje"
+- [SV-876](https://stakevault.atlassian.net/browse/SV-876) - Remodelagem do modelo dimensional: chave de data, duas datas e fim da agregada diaria
+- [SV-877](https://stakevault.atlassian.net/browse/SV-877) - Chave de data inteira e duas datas na fato
+- [SV-878](https://stakevault.atlassian.net/browse/SV-878) - Medicao do dashboard antes e depois
+- [SV-879](https://stakevault.atlassian.net/browse/SV-879) - Documentacao, CHANGELOG e verificacao final
 
 ## [0.8.0] - 2026-11-16
 

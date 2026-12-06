@@ -2723,10 +2723,61 @@
       "scope": "dim_date com chave inteira yyyymmdd, data completa e atributos (semana, dia da semana, fim de semana, mes, trimestre, ano); fact_bet com placed_date_key e settled_date_key (mesma dimensao em dois papeis) e indices nelas; dim_time (hora) opcional, decidir no Plan Reviewer; consultas filtrando a chave direto na fato, sem join nem make_date; agregacoes do dashboard numa passada (GROUPING SETS ou equivalente) em vez de 9 consultas; periodo do dashboard pela data da liquidacao (pendentes nao entram, como hoje); remover agg_daily_segment, agg_dirty_day, o trigger, DailyAggregateRefreshScheduler e a estatistica dim_date_day se a medicao cumprir o RNF03 sem eles (se nao cumprir, a agregada fica e o motivo vai para o vault); obter settledAt das apostas ja liquidadas para a carga (decidir no Plan Reviewer: reemissao dos eventos pelo bets-service ou carga a partir dele; se envolver o bets, vira feature la); chaves de cache e reprocessamento das organizacoes existentes; conferir se a interface precisa dizer que o periodo e o da liquidacao; atualizar docs/modelo-de-dados.md e docs/services/stats-service.md.",
       "description": "Remodelagem do modelo dimensional (pedido do usuario, 2026-12-05). O usuario avaliou o data warehouse como mal arquitetado. Conferido no codigo: dim_date com chave UUID aleatoria e sem coluna de data, 15 consultas de FactBetSpringDataRepository filtrando por make_date(year, month, day) com join (remendo da CREATE STATISTICS dim_date_day na feat-039); agg_daily_segment (feat-036/037) com trigger, agg_dirty_day, agendador de 60 s com advisory lock e dois caminhos de leitura, criada para o RNF03 quando a lentidao vinha das 9 consultas com o join de data, nao do volume (100 mil linhas por organizacao); fato com uma data so (betDate; settledAt so entra quando BetSettled chega antes de BetCreated, gravando a data errada) e sem hora. Decisao do usuario em 2026-12-05: o periodo do dashboard passa a filtrar pela data da liquidacao.",
       "dependencies": [],
-      "plan_review": "",
-      "status": "not-started",
-      "subtasks": [],
-      "jira": "",
+      "plan_review": "2026-12-06, Plan Reviewer (independencia reduzida, declarada: tres passes de auto-revisao, sem subagentes). Veredito: REVISE, corrigido no plano antes de codificar. Achados: (BLOCKER) mark_agg_dirty_day le date_id, entao a camada agregada sai na mesma migration que troca a chave de data, nao num passo posterior condicional; (MAJOR) migration por tenant no primeiro acesso + HPA: pod antigo consultaria date_id apagada, deploy escalando para 0; (MAJOR) migration irreversivel sem backup automatico (epic-068 pendente), pg_dump antes; (MAJOR) medicao no kind com o dump da producao, antes e depois na mesma maquina, scripts medir_presets/medir_caminhos movidos para tools/evidence; (MAJOR) dashboard:monthly e stats:monthly agrupavam pela data da aposta, prefixo de cache versionado em todas as chaves; (MINOR) placed_date_key anulavel (BetSettled antes do BetCreated); (MINOR) busca de estatisticas tambem filtra pela liquidacao. Decisoes do usuario em 2026-12-06: nao ha dado real (so teste), sem script de preenchimento da data de liquidacao, bases de teste podem ser limpas no deploy (confirmar na hora); janela fora do ar no deploy aceita, com pg_dump antes. GROUPING SETS so se a medicao passar de 300 ms no p95; agregada so volta, sobre settled_date_key, como ultimo recurso.",
+      "status": "in-progress",
+      "subtasks": [
+        {
+          "id": "feat-045.1",
+          "name": "Chave de data inteira e duas datas na fato",
+          "status": "in-progress",
+          "detail": "Troca o modelo e tudo que depende dele num passo so, porque a migration apaga date_id e a camada agregada; separar quebraria o build no meio.",
+          "checklist": [
+            "Testes vermelhos antes: periodo pela liquidacao, fato liquidada antes da criacao com as duas datas certas.",
+            "Migration: dim_date com date_key yyyymmdd (PK), full_date, week_of_year, is_weekend; fact_bet com placed_date_key (anulavel) e settled_date_key, indices; placed preenchida a partir de date_id; saem date_id, id UUID, agg_daily_segment, agg_dirty_day, trigger, funcao e CREATE STATISTICS dim_date_day.",
+            "DimensionResolver calcula a chave sem consulta e insere com ON CONFLICT DO NOTHING.",
+            "ProcessBetEventService grava placed do BetCreated e settled do BetSettled; evict pelo mes da liquidacao.",
+            "Consultas do dashboard e da busca filtram settled_date_key direto na fato, sem join; mes e dia pela liquidacao.",
+            "Sai o codigo da agregada: DailyAggregateRefreshScheduler, RefreshDailyAggregatesService, DailyAggregateRepository, JpaDailyAggregateRepository, projecoes e testes.",
+            "Prefixo de cache versionado em todas as chaves do stats.",
+            "CHANGELOG em [Unreleased]."
+          ],
+          "validation": "./init.sh verde (cobertura >= 80%); CI verde no PR da subtask.",
+          "owner": "agente",
+          "jira": "SV-877"
+        },
+        {
+          "id": "feat-045.2",
+          "name": "Medicao do dashboard antes e depois",
+          "status": "not-started",
+          "detail": "Prova que o RNF03 se cumpre sem a tabela agregada, com os mesmos dados e a mesma maquina.",
+          "checklist": [
+            "pg_dump do postgres-stats da producao (serve de backup).",
+            "Dump restaurado no kind; medir com a imagem atual (antes) e com a branch (depois): presets 7 e 30 dias, mes e ano, com e sem filtro de dimensao, JVM aquecida.",
+            "Se p95 > 300 ms: consolidar as agregacoes numa consulta nativa com GROUPING SETS e medir de novo.",
+            "Scripts medir_presets.py e medir_caminhos.py movidos para tools/evidence do sv-harness.",
+            "Resultados em D:/UTFPR/TCC/evidencias/<data>-dw-remodelagem."
+          ],
+          "validation": "p95 abaixo de 300 ms em todos os presets, registrado em evidencias.",
+          "owner": "agente",
+          "jira": "SV-878"
+        },
+        {
+          "id": "feat-045.3",
+          "name": "Documentacao, CHANGELOG e verificacao final",
+          "status": "not-started",
+          "detail": "Fecha a feature com o vault coerente e o gate completo.",
+          "checklist": [
+            "docs/modelo-de-dados.md, docs/services/stats-service.md (secao do cache e da agregada), docs/contratos-de-api.md (from/to = data da liquidacao), docs/estatisticas.md se citar a agregada.",
+            "Vault (docs/) revisado: alguma descoberta desta feature sem nota correspondente? Se sim, atualizar a nota do assunto no mesmo commit.",
+            "./init.sh do servico e da raiz.",
+            "Delivery Reviewer, Test Suite Auditor, Persistence Auditor e security-review."
+          ],
+          "validation": "Gate story -> develop completo; evidence preenchida.",
+          "owner": "agente",
+          "jira": "SV-879"
+        }
+      ],
+      "jira": "SV-876",
       "evidence": ""
     }
   ]
