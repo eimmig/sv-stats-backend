@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -91,66 +92,29 @@ class DimensionResolverTest {
 	}
 
 	@Test
-	void shouldReuseExistingDateRow() {
-		UUID existingId = UUID.randomUUID();
+	void shouldReturnTheYyyymmddKeyAndInsertTheDateRow() {
 		Instant instant = Instant.parse("2026-09-06T12:00:00Z");
-		when(dateRepository.findByDayAndMonthAndYear(6, 9, 2026))
-				.thenReturn(Optional.of(new DimDate(existingId, 6, 9, 2026, 3, "SUNDAY")));
 
-		UUID resolved = resolver.resolveDate(instant);
+		int resolved = resolver.resolveDate(instant);
 
-		assertThat(resolved).isEqualTo(existingId);
-		verify(dateRepository, never()).insertIfAbsent(any());
-	}
-
-	@Test
-	void shouldInsertDateRowWithCorrectFieldsWhenMissing() {
-		Instant instant = Instant.parse("2026-09-06T12:00:00Z");
-		AtomicReference<DimDate> inserted = new AtomicReference<>();
-		doAnswer(invocation -> {
-			inserted.set(invocation.getArgument(0));
-			return null;
-		}).when(dateRepository).insertIfAbsent(any());
-		when(dateRepository.findByDayAndMonthAndYear(6, 9, 2026)).thenReturn(Optional.empty())
-				.thenAnswer(invocation -> Optional.of(inserted.get()));
-
-		UUID resolved = resolver.resolveDate(instant);
-
-		DimDate saved = inserted.get();
-		assertThat(resolved).isEqualTo(saved.id());
-		assertThat(saved.day()).isEqualTo(6);
-		assertThat(saved.month()).isEqualTo(9);
-		assertThat(saved.year()).isEqualTo(2026);
+		assertThat(resolved).isEqualTo(20260906);
+		ArgumentCaptor<DimDate> captor = ArgumentCaptor.forClass(DimDate.class);
+		verify(dateRepository).insertIfAbsent(captor.capture());
+		DimDate saved = captor.getValue();
+		assertThat(saved.dateKey()).isEqualTo(20260906);
+		assertThat(saved.fullDate()).isEqualTo(LocalDate.of(2026, 9, 6));
 		assertThat(saved.quarter()).isEqualTo(3);
 		assertThat(saved.dayOfWeek()).isEqualTo("SUNDAY");
+		assertThat(saved.weekOfYear()).isEqualTo(36);
+		assertThat(saved.weekend()).isTrue();
 	}
 
 	@Test
 	void shouldUseTheBrasiliaCalendarDayForBetsPlacedAfterNinePmLocalTime() {
 		// 24/11 21:30 em Brasilia = 25/11 00:30 UTC: a aposta e do dia 24
-		UUID existingId = UUID.randomUUID();
-		Instant instant = Instant.parse("2026-11-25T00:30:00Z");
-		when(dateRepository.findByDayAndMonthAndYear(24, 11, 2026))
-				.thenReturn(Optional.of(new DimDate(existingId, 24, 11, 2026, 4, "TUESDAY")));
+		int resolved = resolver.resolveDate(Instant.parse("2026-11-25T00:30:00Z"));
 
-		UUID resolved = resolver.resolveDate(instant);
-
-		assertThat(resolved).isEqualTo(existingId);
-	}
-
-	@Test
-	void shouldReturnTheRowThatWonTheRaceWhenAnotherConsumerInsertedTheSameDay() {
-		UUID winnerId = UUID.randomUUID();
-		Instant instant = Instant.parse("2026-09-06T12:00:00Z");
-		when(dateRepository.findByDayAndMonthAndYear(6, 9, 2026)).thenReturn(Optional.empty())
-				.thenReturn(Optional.of(new DimDate(winnerId, 6, 9, 2026, 3, "SUNDAY")));
-
-		UUID resolved = resolver.resolveDate(instant);
-
-		assertThat(resolved).isEqualTo(winnerId);
-		ArgumentCaptor<DimDate> captor = ArgumentCaptor.forClass(DimDate.class);
-		verify(dateRepository).insertIfAbsent(captor.capture());
-		assertThat(captor.getValue().id()).isNotEqualTo(winnerId);
+		assertThat(resolved).isEqualTo(20261124);
 	}
 
 	@Test

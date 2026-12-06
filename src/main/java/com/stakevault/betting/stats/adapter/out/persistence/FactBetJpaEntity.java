@@ -19,8 +19,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class FactBetJpaEntity extends AbstractJpaEntity {
 
-	@Column(name = "date_id", nullable = false)
-	private UUID dateId;
+	@Column(name = "placed_date_key")
+	private Integer placedDateKey;
+
+	@Column(name = "settled_date_key")
+	private Integer settledDateKey;
 
 	@Column(name = "betting_house_id", nullable = false)
 	private UUID bettingHouseId;
@@ -68,7 +71,8 @@ public class FactBetJpaEntity extends AbstractJpaEntity {
 	}
 
 	void applyFrom(FactBet factBet) {
-		this.dateId = factBet.dateId();
+		this.placedDateKey = factBet.placedDateKey();
+		this.settledDateKey = factBet.settledDateKey();
 		this.bettingHouseId = factBet.bettingHouseId();
 		this.sportId = factBet.sportId();
 		this.leagueId = factBet.leagueId();

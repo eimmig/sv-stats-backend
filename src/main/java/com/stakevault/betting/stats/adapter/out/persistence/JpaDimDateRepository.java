@@ -10,6 +10,8 @@ import com.stakevault.betting.stats.domain.port.out.DimDateRepository;
 @Repository
 public class JpaDimDateRepository implements DimDateRepository {
 
+	private static final String KIND = "date";
+
 	private final DimDateSpringDataRepository jpaRepository;
 	private final KnownDimensions knownDimensions;
 
@@ -19,33 +21,24 @@ public class JpaDimDateRepository implements DimDateRepository {
 	}
 
 	@Override
-	public DimDate save(DimDate dimDate) {
-		var saved = jpaRepository.save(new DimDateJpaEntity(dimDate.id(), dimDate.day(), dimDate.month(),
-				dimDate.year(), dimDate.quarter(), dimDate.dayOfWeek()));
-		return toDomain(saved);
-	}
-
-	@Override
 	public void insertIfAbsent(DimDate dimDate) {
-		jpaRepository.insertIfAbsent(dimDate.id(), dimDate.day(), dimDate.month(), dimDate.year(),
-				dimDate.quarter(), dimDate.dayOfWeek());
+		String key = Integer.toString(dimDate.dateKey());
+		if (knownDimensions.contains(KIND, key)) {
+			return;
+		}
+		jpaRepository.insertIfAbsent(dimDate.dateKey(), dimDate.fullDate(), dimDate.day(), dimDate.month(),
+				dimDate.year(), dimDate.quarter(), dimDate.dayOfWeek(), dimDate.weekOfYear(), dimDate.weekend());
+		knownDimensions.remember(KIND, key, dimDate);
 	}
 
 	@Override
-	public Optional<DimDate> findByDayAndMonthAndYear(int day, int month, int year) {
-		String key = year + "-" + month + "-" + day;
-		Optional<DimDate> known = knownDimensions.find("date", key, DimDate.class);
-		if (known.isPresent()) {
-			return known;
-		}
-		Optional<DimDate> found = jpaRepository.findByDayAndMonthAndYear(day, month, year)
-				.map(JpaDimDateRepository::toDomain);
-		found.ifPresent(date -> knownDimensions.remember("date", key, date));
-		return found;
+	public Optional<DimDate> findByKey(int dateKey) {
+		return jpaRepository.findById(dateKey).map(JpaDimDateRepository::toDomain);
 	}
 
 	private static DimDate toDomain(DimDateJpaEntity entity) {
-		return new DimDate(entity.getId(), entity.getDay(), entity.getMonth(), entity.getYear(),
-				entity.getQuarter(), entity.getDayOfWeek());
+		return new DimDate(entity.getDateKey(), entity.getFullDate(), entity.getDay(), entity.getMonth(),
+				entity.getYear(), entity.getQuarter(), entity.getDayOfWeek(), entity.getWeekOfYear(),
+				entity.isWeekend());
 	}
 }

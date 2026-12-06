@@ -50,12 +50,12 @@ class JpaFactBetRepositoryIntegrationTest extends TenantSchemaIntegrationSupport
 	}
 
 	private FactBet newFactBet() {
-		UUID dateId = DimDateFixtures.ensure(dimDateRepository, 6, 9, 2026, 3, "SUNDAY");
+		int dateId = DimDateFixtures.ensure(dimDateRepository, 6, 9, 2026);
 		UUID bettingHouseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
 		UUID sportId = dimSportRepository.save(new DimSport(UUID.randomUUID(), "Sport")).id();
 		UUID leagueId = dimLeagueRepository.save(new DimLeague(UUID.randomUUID(), "League")).id();
 		UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
-		return new FactBet(UUID.randomUUID(), dateId, bettingHouseId, sportId, leagueId, marketId, null, null, null,
+		return new FactBet(UUID.randomUUID(), dateId, dateId, bettingHouseId, sportId, leagueId, marketId, null, null, null,
 				BigDecimal.valueOf(100), null, null, null, BetStatus.PENDING, null, 1);
 	}
 
@@ -68,7 +68,8 @@ class JpaFactBetRepositoryIntegrationTest extends TenantSchemaIntegrationSupport
 			FactBet found = factBetRepository.findById(saved.id()).orElseThrow();
 
 			assertThat(found.id()).isEqualTo(saved.id());
-			assertThat(found.dateId()).isEqualTo(saved.dateId());
+			assertThat(found.placedDateKey()).isEqualTo(saved.placedDateKey());
+			assertThat(found.settledDateKey()).isEqualTo(saved.settledDateKey());
 			assertThat(found.bettingHouseId()).isEqualTo(saved.bettingHouseId());
 			assertThat(found.stake()).isEqualByComparingTo(saved.stake());
 			assertThat(found.status()).isEqualTo(BetStatus.PENDING);
@@ -82,7 +83,7 @@ class JpaFactBetRepositoryIntegrationTest extends TenantSchemaIntegrationSupport
 	void shouldUpdateExistingRowInsteadOfInsertingADuplicate() {
 		try (var _ = TenantContextScope.open(schema)) {
 			FactBet inserted = factBetRepository.save(newFactBet());
-			FactBet settled = new FactBet(inserted.id(), inserted.dateId(), inserted.bettingHouseId(),
+			FactBet settled = new FactBet(inserted.id(), inserted.placedDateKey(), inserted.settledDateKey(), inserted.bettingHouseId(),
 					inserted.sportId(), inserted.leagueId(), inserted.marketId(), inserted.tipsterId(),
 					inserted.team1Id(), inserted.team2Id(), inserted.stake(), inserted.odd(),
 					BigDecimal.valueOf(150), true, BetStatus.WON, inserted.betType(), 1);
@@ -104,7 +105,7 @@ class JpaFactBetRepositoryIntegrationTest extends TenantSchemaIntegrationSupport
 	void shouldInsertOnlyOnceAndKeepTheExistingRowWhenTheIdAlreadyExists() {
 		try (var _ = TenantContextScope.open(schema)) {
 			FactBet first = newFactBet();
-			FactBet competing = new FactBet(first.id(), first.dateId(), first.bettingHouseId(), first.sportId(),
+			FactBet competing = new FactBet(first.id(), first.placedDateKey(), first.settledDateKey(), first.bettingHouseId(), first.sportId(),
 					first.leagueId(), first.marketId(), null, null, null, first.stake(), BigDecimal.valueOf(2),
 					BigDecimal.valueOf(150), true, BetStatus.WON, BetType.LIVE, 1);
 
@@ -124,7 +125,7 @@ class JpaFactBetRepositoryIntegrationTest extends TenantSchemaIntegrationSupport
 	void shouldPersistEveryColumnWhenInsertingIfAbsent() {
 		try (var _ = TenantContextScope.open(schema)) {
 			FactBet base = newFactBet();
-			FactBet settled = new FactBet(base.id(), base.dateId(), base.bettingHouseId(), base.sportId(),
+			FactBet settled = new FactBet(base.id(), base.placedDateKey(), base.settledDateKey(), base.bettingHouseId(), base.sportId(),
 					base.leagueId(), base.marketId(), null, null, null, base.stake(), BigDecimal.valueOf(2),
 					BigDecimal.valueOf(100), true, BetStatus.WON, BetType.LIVE, 1);
 

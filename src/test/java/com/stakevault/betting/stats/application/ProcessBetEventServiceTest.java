@@ -91,9 +91,8 @@ class ProcessBetEventServiceTest {
 		UUID betId = UUID.randomUUID();
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.empty());
-		UUID dateId = UUID.randomUUID();
 		when(factBetRepository.insertIfAbsent(any())).thenReturn(true);
-		when(dimensionResolver.resolveDate(any())).thenReturn(dateId);
+		when(dimensionResolver.resolveDate(any())).thenReturn(20260906);
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveSport(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -106,7 +105,8 @@ class ProcessBetEventServiceTest {
 		verify(factBetRepository, never()).save(any());
 		assertThat(captor.getValue().status()).isEqualTo(BetStatus.PENDING);
 		assertThat(captor.getValue().profit()).isNull();
-		assertThat(captor.getValue().dateId()).isEqualTo(dateId);
+		assertThat(captor.getValue().placedDateKey()).isEqualTo(20260906);
+		assertThat(captor.getValue().settledDateKey()).isNull();
 		assertThat(captor.getValue().betType()).isEqualTo(BetType.PRE);
 		verify(processedEventRepository).save(any());
 		verify(metricsCacheRepository, never()).evict(anyInt(), anyInt());
@@ -118,7 +118,7 @@ class ProcessBetEventServiceTest {
 		UUID betId = UUID.randomUUID();
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.of(
-				new FactBet(betId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+				new FactBet(betId, 20260906, 20261015, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
 						UUID.randomUUID(), null, null, null, BigDecimal.valueOf(100), null, BigDecimal.valueOf(50),
 						true, BetStatus.WON, BetType.PRE, 1)));
 
@@ -133,16 +133,14 @@ class ProcessBetEventServiceTest {
 	void shouldCompleteBetTypeAndDateWhenCreatedArrivesAfterAnEarlySettle() {
 		UUID eventId = UUID.randomUUID();
 		UUID betId = UUID.randomUUID();
-		UUID settledDateId = UUID.randomUUID();
-		UUID createdDateId = UUID.randomUUID();
 		UUID houseId = UUID.randomUUID();
 		Instant createdAt = Instant.parse("2026-09-01T10:00:00Z");
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.of(
-				new FactBet(betId, settledDateId, houseId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null,
+				new FactBet(betId, null, 20261015, houseId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null,
 						null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(2), BigDecimal.valueOf(50), true,
 						BetStatus.WON, null, 1)));
-		when(dimensionResolver.resolveDate(any())).thenReturn(createdDateId);
+		when(dimensionResolver.resolveDate(any())).thenReturn(20260901);
 
 		service.processCreated(eventId, createdEvent(betId, createdAt));
 
@@ -150,27 +148,26 @@ class ProcessBetEventServiceTest {
 		verify(factBetRepository).save(captor.capture());
 		FactBet saved = captor.getValue();
 		assertThat(saved.betType()).isEqualTo(BetType.PRE);
-		assertThat(saved.dateId()).isEqualTo(createdDateId);
+		assertThat(saved.placedDateKey()).isEqualTo(20260901);
+		assertThat(saved.settledDateKey()).isEqualTo(20261015);
 		assertThat(saved.status()).isEqualTo(BetStatus.WON);
 		assertThat(saved.profit()).isEqualByComparingTo(BigDecimal.valueOf(50));
 		assertThat(saved.isWin()).isTrue();
 		assertThat(saved.bettingHouseId()).isEqualTo(houseId);
 		verify(processedEventRepository).save(any());
-		var betDate = createdAt.atZone(DimensionResolver.CALENDAR_ZONE).toLocalDate();
-		verify(metricsCacheRepository).evict(betDate.getYear(), betDate.getMonthValue());
+		verify(metricsCacheRepository).evict(2026, 10);
 	}
 
 	@Test
 	void shouldUpdateAnAlreadyExistingPendingFactBetWhenCreatedArrivesAgain() {
 		UUID eventId = UUID.randomUUID();
 		UUID betId = UUID.randomUUID();
-		UUID dateId = UUID.randomUUID();
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.of(
-				new FactBet(betId, dateId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+				new FactBet(betId, 20260906, null, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
 						UUID.randomUUID(), null, null, null, BigDecimal.valueOf(50), BigDecimal.valueOf(1.5), null,
 						null, BetStatus.PENDING, BetType.PRE, 1)));
-		when(dimensionResolver.resolveDate(any())).thenReturn(dateId);
+		when(dimensionResolver.resolveDate(any())).thenReturn(20260906);
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveSport(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -193,7 +190,7 @@ class ProcessBetEventServiceTest {
 		Instant settledAt = Instant.parse("2026-09-15T12:00:00Z");
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.insertIfAbsent(any())).thenReturn(true);
-		when(dimensionResolver.resolveDate(any())).thenReturn(UUID.randomUUID());
+		when(dimensionResolver.resolveDate(any())).thenReturn(20260915);
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveSport(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -207,20 +204,21 @@ class ProcessBetEventServiceTest {
 		assertThat(captor.getValue().status()).isEqualTo(BetStatus.WON);
 		assertThat(captor.getValue().profit()).isEqualByComparingTo(BigDecimal.valueOf(50));
 		assertThat(captor.getValue().isWin()).isTrue();
+		assertThat(captor.getValue().placedDateKey()).isNull();
+		assertThat(captor.getValue().settledDateKey()).isEqualTo(20260915);
 		verify(processedEventRepository).save(any());
 		var settledDate = settledAt.atZone(DimensionResolver.CALENDAR_ZONE).toLocalDate();
 		verify(metricsCacheRepository).evict(settledDate.getYear(), settledDate.getMonthValue());
 	}
 
 	@Test
-	void shouldPreserveExistingDateIdWhenSettlingAnAlreadyCreatedBet() {
+	void shouldKeepThePlacedDateAndRecordTheSettlementDateWhenSettlingAnAlreadyCreatedBet() {
 		UUID eventId = UUID.randomUUID();
 		UUID betId = UUID.randomUUID();
-		UUID gameDateId = UUID.randomUUID();
 		Instant settledAt = Instant.parse("2026-10-15T12:00:00Z");
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.of(
-				new FactBet(betId, gameDateId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+				new FactBet(betId, 20260906, null, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
 						UUID.randomUUID(), null, null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(2), null,
 						null, BetStatus.PENDING, BetType.LIVE, 1)));
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -228,12 +226,36 @@ class ProcessBetEventServiceTest {
 		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveMarket(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 
+		when(dimensionResolver.resolveDate(any())).thenReturn(20261015);
+
 		service.processSettled(eventId, settledEvent(betId, settledAt));
 
 		ArgumentCaptor<FactBet> captor = ArgumentCaptor.forClass(FactBet.class);
 		verify(factBetRepository).save(captor.capture());
-		assertThat(captor.getValue().dateId()).isEqualTo(gameDateId);
-		verify(dimensionResolver, never()).resolveDate(any());
+		assertThat(captor.getValue().placedDateKey()).isEqualTo(20260906);
+		assertThat(captor.getValue().settledDateKey()).isEqualTo(20261015);
+	}
+
+	@Test
+	void shouldEvictTheMonthTheBetLeavesWhenTheSettlementMovesToAnotherMonth() {
+		UUID eventId = UUID.randomUUID();
+		UUID betId = UUID.randomUUID();
+		Instant settledAt = Instant.parse("2026-11-02T12:00:00Z");
+		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
+		when(factBetRepository.findById(betId)).thenReturn(Optional.of(
+				new FactBet(betId, 20261030, 20261030, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+						UUID.randomUUID(), null, null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(2),
+						BigDecimal.valueOf(100), true, BetStatus.WON, BetType.PRE, 1)));
+		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+		when(dimensionResolver.resolveSport(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+		when(dimensionResolver.resolveMarket(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
+		when(dimensionResolver.resolveDate(any())).thenReturn(20261102);
+
+		service.processSettled(eventId, settledEvent(betId, settledAt));
+
+		verify(metricsCacheRepository).evict(2026, 11);
+		verify(metricsCacheRepository).evict(2026, 10);
 	}
 
 	@Test
@@ -243,7 +265,7 @@ class ProcessBetEventServiceTest {
 		Instant settledAt = Instant.parse("2026-10-15T12:00:00Z");
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.of(
-				new FactBet(betId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+				new FactBet(betId, 20260906, null, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
 						UUID.randomUUID(), null, null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(2), null,
 						null, BetStatus.PENDING, BetType.PRE, 1)));
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -266,7 +288,7 @@ class ProcessBetEventServiceTest {
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.empty());
 		when(factBetRepository.insertIfAbsent(any())).thenReturn(true);
-		when(dimensionResolver.resolveDate(any())).thenReturn(UUID.randomUUID());
+		when(dimensionResolver.resolveDate(any())).thenReturn(20261015);
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveSport(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -289,7 +311,7 @@ class ProcessBetEventServiceTest {
 		Instant settledAt = Instant.parse("2026-10-15T12:00:00Z");
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.of(
-				new FactBet(betId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+				new FactBet(betId, 20260906, null, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
 						UUID.randomUUID(), null, existingTeam1Id, existingTeam2Id, BigDecimal.valueOf(100),
 						BigDecimal.valueOf(2), null, null, BetStatus.PENDING, BetType.PRE, 1)));
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -315,7 +337,7 @@ class ProcessBetEventServiceTest {
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.empty());
 		when(factBetRepository.insertIfAbsent(any())).thenReturn(true);
-		when(dimensionResolver.resolveDate(any())).thenReturn(UUID.randomUUID());
+		when(dimensionResolver.resolveDate(any())).thenReturn(20261015);
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveSport(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -338,11 +360,11 @@ class ProcessBetEventServiceTest {
 		UUID settledTeamId = UUID.randomUUID();
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.empty(), Optional.of(
-				new FactBet(betId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+				new FactBet(betId, null, 20261015, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
 						UUID.randomUUID(), null, settledTeamId, null, BigDecimal.valueOf(100), BigDecimal.valueOf(2),
 						BigDecimal.valueOf(50), true, BetStatus.WON, null, 1)));
 		when(factBetRepository.insertIfAbsent(any())).thenReturn(false);
-		when(dimensionResolver.resolveDate(any())).thenReturn(UUID.randomUUID());
+		when(dimensionResolver.resolveDate(any())).thenReturn(20261015);
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveSport(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -363,14 +385,13 @@ class ProcessBetEventServiceTest {
 	void shouldMergeTheCommittedCreatedRowWhenSettledLosesTheInsertRace() {
 		UUID eventId = UUID.randomUUID();
 		UUID betId = UUID.randomUUID();
-		UUID createdDateId = UUID.randomUUID();
 		when(processedEventRepository.existsByEventId(eventId)).thenReturn(false);
 		when(factBetRepository.findById(betId)).thenReturn(Optional.empty(), Optional.of(
-				new FactBet(betId, createdDateId, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+				new FactBet(betId, 20260906, null, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
 						UUID.randomUUID(), null, null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(2), null, null,
 						BetStatus.PENDING, BetType.LIVE, 1)));
 		when(factBetRepository.insertIfAbsent(any())).thenReturn(false);
-		when(dimensionResolver.resolveDate(any())).thenReturn(UUID.randomUUID());
+		when(dimensionResolver.resolveDate(any())).thenReturn(20261015);
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveSport(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -382,7 +403,8 @@ class ProcessBetEventServiceTest {
 		verify(factBetRepository).save(captor.capture());
 		assertThat(captor.getValue().status()).isEqualTo(BetStatus.WON);
 		assertThat(captor.getValue().betType()).isEqualTo(BetType.LIVE);
-		assertThat(captor.getValue().dateId()).isEqualTo(createdDateId);
+		assertThat(captor.getValue().placedDateKey()).isEqualTo(20260906);
+		assertThat(captor.getValue().settledDateKey()).isEqualTo(20261015);
 		verify(processedEventRepository).save(any());
 	}
 
@@ -391,6 +413,7 @@ class ProcessBetEventServiceTest {
 		UUID eventId = UUID.randomUUID();
 		Instant settledAt = Instant.parse("2026-09-15T12:00:00Z");
 		stubDimensionsForSettled();
+		when(dimensionResolver.resolveDate(any())).thenReturn(20260915);
 
 		TransactionSynchronizationManager.initSynchronization();
 		try {
@@ -422,7 +445,7 @@ class ProcessBetEventServiceTest {
 	}
 
 	private void stubDimensionsForSettled() {
-		when(dimensionResolver.resolveDate(any())).thenReturn(UUID.randomUUID());
+		when(dimensionResolver.resolveDate(any())).thenReturn(20261015);
 		when(dimensionResolver.resolveBettingHouse(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveSport(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 		when(dimensionResolver.resolveLeague(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));

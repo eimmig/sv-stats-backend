@@ -62,12 +62,12 @@ class FactBetAggregationIntegrationTest extends TenantSchemaIntegrationSupport {
 		this.dimTeamRepository = dimTeamRepository;
 	}
 
-	private UUID newDateId() {
+	private int newDateId() {
 		return newDateId(6, 9, 2026);
 	}
 
-	private UUID newDateId(int day, int month, int year) {
-		return DimDateFixtures.ensure(dimDateRepository, day, month, year, (month - 1) / 3 + 1, "SUNDAY");
+	private int newDateId(int day, int month, int year) {
+		return DimDateFixtures.ensure(dimDateRepository, day, month, year);
 	}
 
 	private UUID newLeagueId() {
@@ -79,37 +79,37 @@ class FactBetAggregationIntegrationTest extends TenantSchemaIntegrationSupport {
 		return settledBet(newDateId(), bettingHouseId, sportId, marketId, stake, profit, isWin);
 	}
 
-	private FactBet settledBet(UUID dateId, UUID bettingHouseId, UUID sportId, UUID marketId, BigDecimal stake,
+	private FactBet settledBet(int dateId, UUID bettingHouseId, UUID sportId, UUID marketId, BigDecimal stake,
 			BigDecimal profit, boolean isWin) {
-		return new FactBet(UUID.randomUUID(), dateId, bettingHouseId, sportId, newLeagueId(), marketId, null, null,
+		return new FactBet(UUID.randomUUID(), dateId, dateId, bettingHouseId, sportId, newLeagueId(), marketId, null, null,
 				null, stake, null, profit, isWin, isWin ? BetStatus.WON : BetStatus.LOST, null, 1);
 	}
 
 	private FactBet pendingBet(UUID bettingHouseId, UUID sportId, UUID marketId, BigDecimal stake) {
-		return new FactBet(UUID.randomUUID(), newDateId(), bettingHouseId, sportId, newLeagueId(), marketId, null,
+		return new FactBet(UUID.randomUUID(), newDateId(), newDateId(), bettingHouseId, sportId, newLeagueId(), marketId, null,
 				null, null, stake, null, null, null, BetStatus.PENDING, null, 1);
 	}
 
 	private FactBet voidBet(UUID bettingHouseId, UUID sportId, UUID marketId, BigDecimal stake) {
-		return new FactBet(UUID.randomUUID(), newDateId(), bettingHouseId, sportId, newLeagueId(), marketId, null,
+		return new FactBet(UUID.randomUUID(), newDateId(), newDateId(), bettingHouseId, sportId, newLeagueId(), marketId, null,
 				null, null, stake, null, BigDecimal.ZERO, false, BetStatus.VOID, null, 1);
 	}
 
 	private FactBet settledBetWithTypeAndOdd(UUID bettingHouseId, UUID sportId, UUID marketId, BigDecimal stake,
 			BigDecimal odd, BigDecimal profit, BetStatus status, BetType betType) {
-		return new FactBet(UUID.randomUUID(), newDateId(), bettingHouseId, sportId, newLeagueId(), marketId, null,
+		return new FactBet(UUID.randomUUID(), newDateId(), newDateId(), bettingHouseId, sportId, newLeagueId(), marketId, null,
 				null, null, stake, odd, profit, status == BetStatus.WON, status, betType, 1);
 	}
 
 	private FactBet settledBetForLeagueAndTipster(UUID leagueId, UUID tipsterId, UUID bettingHouseId, UUID sportId,
 			UUID marketId, BigDecimal stake, BigDecimal profit, boolean isWin) {
-		return new FactBet(UUID.randomUUID(), newDateId(), bettingHouseId, sportId, leagueId, marketId, tipsterId,
+		return new FactBet(UUID.randomUUID(), newDateId(), newDateId(), bettingHouseId, sportId, leagueId, marketId, tipsterId,
 				null, null, stake, null, profit, isWin, isWin ? BetStatus.WON : BetStatus.LOST, null, 1);
 	}
 
 	private FactBet settledBetForTeams(UUID team1Id, UUID team2Id, UUID bettingHouseId, UUID sportId, UUID marketId,
 			BigDecimal stake, BigDecimal profit, boolean isWin) {
-		return new FactBet(UUID.randomUUID(), newDateId(), bettingHouseId, sportId, newLeagueId(), marketId, null,
+		return new FactBet(UUID.randomUUID(), newDateId(), newDateId(), bettingHouseId, sportId, newLeagueId(), marketId, null,
 				team1Id, team2Id, stake, null, profit, isWin, isWin ? BetStatus.WON : BetStatus.LOST, null, 1);
 	}
 
@@ -447,7 +447,7 @@ class FactBetAggregationIntegrationTest extends TenantSchemaIntegrationSupport {
 					BigDecimal.valueOf(10), BigDecimal.valueOf(-10), false));
 			factBetRepository.save(settledBetForTeams(null, null, houseId, sportId, marketId,
 					BigDecimal.valueOf(500), BigDecimal.valueOf(500), true));
-			factBetRepository.save(new FactBet(UUID.randomUUID(), newDateId(), houseId, sportId, newLeagueId(),
+			factBetRepository.save(new FactBet(UUID.randomUUID(), newDateId(), newDateId(), houseId, sportId, newLeagueId(),
 					marketId, null, flamengo, vasco, BigDecimal.valueOf(999), null, null, null, BetStatus.PENDING,
 					null, 1));
 
@@ -497,8 +497,8 @@ class FactBetAggregationIntegrationTest extends TenantSchemaIntegrationSupport {
 			UUID houseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
 			UUID sportId = dimSportRepository.save(new DimSport(UUID.randomUUID(), "Sport")).id();
 			UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
-			UUID januaryDate = newDateId(15, 1, 2026);
-			UUID marchDate = newDateId(15, 3, 2026);
+			int januaryDate = newDateId(15, 1, 2026);
+			int marchDate = newDateId(15, 3, 2026);
 			factBetRepository.save(settledBet(januaryDate, houseId, sportId, marketId, BigDecimal.valueOf(100),
 					BigDecimal.valueOf(50), true));
 			factBetRepository.save(settledBet(marchDate, houseId, sportId, marketId, BigDecimal.valueOf(100),
@@ -515,21 +515,45 @@ class FactBetAggregationIntegrationTest extends TenantSchemaIntegrationSupport {
 	}
 
 	@Test
+	void shouldFilterThePeriodByTheSettlementDateNotThePlacementDate() {
+		try (var _ = TenantContextScope.open(schema)) {
+			UUID houseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
+			UUID sportId = dimSportRepository.save(new DimSport(UUID.randomUUID(), "Sport")).id();
+			UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
+			int placedInJanuary = newDateId(31, 1, 2026);
+			int settledInFebruary = newDateId(1, 2, 2026);
+			factBetRepository.save(new FactBet(UUID.randomUUID(), placedInJanuary, settledInFebruary, houseId, sportId,
+					newLeagueId(), marketId, null, null, null, BigDecimal.valueOf(100), null, BigDecimal.valueOf(50), true,
+					BetStatus.WON, null, 1));
+
+			StatisticsFilter january = new StatisticsFilter(null, null, null, null, null,
+					java.time.LocalDate.of(2026, 1, 1), java.time.LocalDate.of(2026, 1, 31));
+			StatisticsFilter february = new StatisticsFilter(null, null, null, null, null,
+					java.time.LocalDate.of(2026, 2, 1), java.time.LocalDate.of(2026, 2, 28));
+
+			assertThat(factBetRepository.aggregateOverall(january).settledCount()).isZero();
+			assertThat(factBetRepository.aggregateOverall(february).settledCount()).isEqualTo(1);
+			assertThat(factBetRepository.aggregateOverall(february).totalStaked())
+					.isEqualByComparingTo(BigDecimal.valueOf(100));
+		}
+	}
+
+	@Test
 	void shouldAggregateByDayAsSparseArrayOrderedAscendingExcludingPendingOnlyDays() {
 		try (var _ = TenantContextScope.open(schema)) {
 			UUID houseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
 			UUID sportId = dimSportRepository.save(new DimSport(UUID.randomUUID(), "Sport")).id();
 			UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
-			UUID day1 = newDateId(10, 6, 2026);
-			UUID day3 = newDateId(12, 6, 2026);
-			UUID pendingOnlyDay = newDateId(11, 6, 2026);
+			int day1 = newDateId(10, 6, 2026);
+			int day3 = newDateId(12, 6, 2026);
+			int pendingOnlyDay = newDateId(11, 6, 2026);
 			factBetRepository.save(
 					settledBet(day1, houseId, sportId, marketId, BigDecimal.valueOf(100), BigDecimal.valueOf(50), true));
 			factBetRepository.save(
 					settledBet(day1, houseId, sportId, marketId, BigDecimal.valueOf(50), BigDecimal.valueOf(-50), false));
 			factBetRepository.save(
 					settledBet(day3, houseId, sportId, marketId, BigDecimal.valueOf(200), BigDecimal.valueOf(100), true));
-			factBetRepository.save(new FactBet(UUID.randomUUID(), pendingOnlyDay, houseId, sportId, newLeagueId(),
+			factBetRepository.save(new FactBet(UUID.randomUUID(), pendingOnlyDay, pendingOnlyDay, houseId, sportId, newLeagueId(),
 					marketId, null, null, null, BigDecimal.valueOf(999), null, null, null, BetStatus.PENDING, null, 1));
 
 			List<DailyBetAggregate> daily = factBetRepository.aggregateByDay(StatisticsFilter.none());
@@ -551,8 +575,8 @@ class FactBetAggregationIntegrationTest extends TenantSchemaIntegrationSupport {
 			UUID houseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
 			UUID sportId = dimSportRepository.save(new DimSport(UUID.randomUUID(), "Sport")).id();
 			UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
-			UUID januaryDate = newDateId(15, 1, 2026);
-			UUID marchDate = newDateId(15, 3, 2026);
+			int januaryDate = newDateId(15, 1, 2026);
+			int marchDate = newDateId(15, 3, 2026);
 			factBetRepository.save(settledBet(januaryDate, houseId, sportId, marketId, BigDecimal.valueOf(100),
 					BigDecimal.valueOf(50), true));
 			factBetRepository.save(settledBet(marchDate, houseId, sportId, marketId, BigDecimal.valueOf(100),

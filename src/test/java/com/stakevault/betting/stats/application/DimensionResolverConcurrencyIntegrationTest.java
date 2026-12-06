@@ -43,7 +43,7 @@ class DimensionResolverConcurrencyIntegrationTest extends TenantSchemaIntegratio
 		Instant instant = Instant.parse("2026-09-06T12:00:00Z");
 		CountDownLatch start = new CountDownLatch(1);
 		ExecutorService executor = Executors.newFixedThreadPool(CONSUMERS);
-		List<Future<List<UUID>>> futures = new ArrayList<>();
+		List<Future<List<Object>>> futures = new ArrayList<>();
 		try {
 			for (int i = 0; i < CONSUMERS; i++) {
 				futures.add(executor.submit(() -> {
@@ -52,24 +52,24 @@ class DimensionResolverConcurrencyIntegrationTest extends TenantSchemaIntegratio
 						return transactionTemplate.execute(status -> {
 							resolver.resolveBettingHouse(houseId, "House");
 							resolver.resolveSport(sportId, "Football");
-							UUID dateId = resolver.resolveDate(instant);
+							int dateKey = resolver.resolveDate(instant);
 							UUID teamId = resolver.resolveTeam(null, "Flamengo", sportId);
-							return List.of(dateId, teamId);
+							return List.<Object>of(dateKey, teamId);
 						});
 					}
 				}));
 			}
 			start.countDown();
 
-			Set<UUID> dateIds = new HashSet<>();
-			Set<UUID> teamIds = new HashSet<>();
-			for (Future<List<UUID>> future : futures) {
-				List<UUID> resolved = future.get();
-				dateIds.add(resolved.get(0));
+			Set<Object> dateKeys = new HashSet<>();
+			Set<Object> teamIds = new HashSet<>();
+			for (Future<List<Object>> future : futures) {
+				List<Object> resolved = future.get();
+				dateKeys.add(resolved.get(0));
 				teamIds.add(resolved.get(1));
 			}
 
-			assertThat(dateIds).hasSize(1);
+			assertThat(dateKeys).containsExactly(20260906);
 			assertThat(teamIds).hasSize(1);
 			assertThat(count("dim_date")).isEqualTo(1);
 			assertThat(count("dim_team")).isEqualTo(1);

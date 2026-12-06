@@ -69,17 +69,17 @@ class JpaFactBetRepositorySearchIntegrationTest extends TenantSchemaIntegrationS
 			UUID teamB = dimTeamRepository.save(new DimTeam(UUID.randomUUID(), "Team B", sportId)).id();
 			UUID teamC = dimTeamRepository.save(new DimTeam(UUID.randomUUID(), "Team C", sportId)).id();
 
-			UUID date1 = DimDateFixtures.ensure(dimDateRepository, 1, 9, 2026, 3, "TUESDAY");
-			UUID date2 = DimDateFixtures.ensure(dimDateRepository, 5, 9, 2026, 3, "SATURDAY");
-			UUID date3 = DimDateFixtures.ensure(dimDateRepository, 10, 9, 2026, 3, "THURSDAY");
+			int date1 = DimDateFixtures.ensure(dimDateRepository, 1, 9, 2026);
+			int date2 = DimDateFixtures.ensure(dimDateRepository, 5, 9, 2026);
+			int date3 = DimDateFixtures.ensure(dimDateRepository, 10, 9, 2026);
 
-			factBetRepository.save(new FactBet(UUID.randomUUID(), date1, houseId, sportId, leagueId, marketId, null,
+			factBetRepository.save(new FactBet(UUID.randomUUID(), date1, date1, houseId, sportId, leagueId, marketId, null,
 					teamA, teamB, BigDecimal.valueOf(100), BigDecimal.valueOf(1.5), BigDecimal.valueOf(50), true,
 					BetStatus.WON, null, 1));
-			factBetRepository.save(new FactBet(UUID.randomUUID(), date2, houseId, sportId, leagueId, marketId, null,
+			factBetRepository.save(new FactBet(UUID.randomUUID(), date2, date2, houseId, sportId, leagueId, marketId, null,
 					teamC, teamA, BigDecimal.valueOf(100), BigDecimal.valueOf(2.0), BigDecimal.valueOf(-100), false,
 					BetStatus.LOST, null, 1));
-			factBetRepository.save(new FactBet(UUID.randomUUID(), date3, houseId, sportId, leagueId, marketId, null,
+			factBetRepository.save(new FactBet(UUID.randomUUID(), date3, date3, houseId, sportId, leagueId, marketId, null,
 					teamC, teamB, BigDecimal.valueOf(100), BigDecimal.valueOf(3.0), BigDecimal.valueOf(200), true,
 					BetStatus.WON, null, 1));
 
@@ -108,13 +108,13 @@ class JpaFactBetRepositorySearchIntegrationTest extends TenantSchemaIntegrationS
 			UUID leagueId = dimLeagueRepository.save(new DimLeague(UUID.randomUUID(), "League")).id();
 			UUID houseId = dimBettingHouseRepository.save(new DimBettingHouse(UUID.randomUUID(), "House")).id();
 			UUID marketId = dimMarketRepository.save(new DimMarket(UUID.randomUUID(), "Market")).id();
-			UUID date1 = DimDateFixtures.ensure(dimDateRepository, 1, 9, 2026, 3, "TUESDAY");
-			UUID date2 = DimDateFixtures.ensure(dimDateRepository, 5, 9, 2026, 3, "SATURDAY");
+			int date1 = DimDateFixtures.ensure(dimDateRepository, 1, 9, 2026);
+			int date2 = DimDateFixtures.ensure(dimDateRepository, 5, 9, 2026);
 
-			factBetRepository.save(new FactBet(UUID.randomUUID(), date1, houseId, sportId, leagueId, marketId, null,
+			factBetRepository.save(new FactBet(UUID.randomUUID(), date1, date1, houseId, sportId, leagueId, marketId, null,
 					null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(1.5), BigDecimal.valueOf(50), true,
 					BetStatus.WON, BetType.PRE, 1));
-			factBetRepository.save(new FactBet(UUID.randomUUID(), date2, houseId, sportId, leagueId, marketId, null,
+			factBetRepository.save(new FactBet(UUID.randomUUID(), date2, date2, houseId, sportId, leagueId, marketId, null,
 					null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(2.0), BigDecimal.valueOf(-100), false,
 					BetStatus.LOST, BetType.LIVE, 1));
 

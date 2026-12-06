@@ -1,7 +1,6 @@
 package com.stakevault.betting.stats.application;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -62,7 +61,7 @@ public class ProcessBetEventService implements ProcessBetEventUseCase {
 	}
 
 	private FactBet pendingFactBet(BetCreatedEvent event) {
-		UUID dateId = dimensionResolver.resolveDate(event.betDate());
+		int placedDateKey = dimensionResolver.resolveDate(event.betDate());
 		UUID bettingHouseId = dimensionResolver.resolveBettingHouse(event.bettingHouseId(), event.bettingHouseName());
 		UUID sportId = dimensionResolver.resolveSport(event.sportId(), event.sportName());
 		UUID leagueId = dimensionResolver.resolveLeague(event.leagueId(), event.leagueName());
@@ -71,21 +70,22 @@ public class ProcessBetEventService implements ProcessBetEventUseCase {
 		UUID team1Id = dimensionResolver.resolveTeam(event.team1Id(), event.team1(), sportId);
 		UUID team2Id = dimensionResolver.resolveTeam(event.team2Id(), event.team2(), sportId);
 
-		return new FactBet(event.betId(), dateId, bettingHouseId, sportId, leagueId, marketId, tipsterId, team1Id,
-				team2Id, event.stake(), event.odd(), null, null, BetStatus.PENDING, event.betType(), 1);
+		return new FactBet(event.betId(), placedDateKey, null, bettingHouseId, sportId, leagueId, marketId, tipsterId,
+				team1Id, team2Id, event.stake(), event.odd(), null, null, BetStatus.PENDING, event.betType(), 1);
 	}
 
 	private void completeFactBetSettledBeforeCreated(FactBet settled, BetCreatedEvent event) {
-		UUID dateId = dimensionResolver.resolveDate(event.betDate());
+		int placedDateKey = dimensionResolver.resolveDate(event.betDate());
 		UUID team1Id = settled.team1Id() != null ? settled.team1Id()
 				: dimensionResolver.resolveTeam(event.team1Id(), event.team1(), settled.sportId());
 		UUID team2Id = settled.team2Id() != null ? settled.team2Id()
 				: dimensionResolver.resolveTeam(event.team2Id(), event.team2(), settled.sportId());
-		factBetRepository.save(new FactBet(settled.id(), dateId, settled.bettingHouseId(), settled.sportId(),
+		factBetRepository.save(new FactBet(settled.id(), placedDateKey, settled.settledDateKey(),
+				settled.bettingHouseId(), settled.sportId(),
 				settled.leagueId(), settled.marketId(), settled.tipsterId(), team1Id, team2Id, settled.stake(),
 				settled.odd(), settled.profit(), settled.isWin(), settled.status(), event.betType(),
 				settled.betCount()));
-		evictMetricsFor(event.betDate());
+		evictMetricsFor(settled.settledDateKey());
 	}
 
 	@Override
@@ -103,13 +103,17 @@ public class ProcessBetEventService implements ProcessBetEventUseCase {
 		} else if (existing.isPresent()) {
 			factBetRepository.save(settled);
 		}
-		evictMetricsFor(event.settledAt());
+		evictMetricsFor(settled.settledDateKey());
+		existing.map(FactBet::settledDateKey)
+				.filter(previous -> previous / 100 != settled.settledDateKey() / 100)
+				.ifPresent(this::evictMetricsFor);
 
 		markProcessed(eventId);
 	}
 
 	private FactBet settledFactBet(BetSettledEvent event, Optional<FactBet> existing) {
-		UUID dateId = existing.map(FactBet::dateId).orElseGet(() -> dimensionResolver.resolveDate(event.settledAt()));
+		Integer placedDateKey = existing.map(FactBet::placedDateKey).orElse(null);
+		int settledDateKey = dimensionResolver.resolveDate(event.settledAt());
 		BetType betType = existing.map(FactBet::betType).orElse(null);
 		UUID bettingHouseId = dimensionResolver.resolveBettingHouse(event.bettingHouseId(), event.bettingHouseName());
 		UUID sportId = dimensionResolver.resolveSport(event.sportId(), event.sportName());
@@ -121,14 +125,17 @@ public class ProcessBetEventService implements ProcessBetEventUseCase {
 		UUID team2Id = event.team2Name() != null ? dimensionResolver.resolveTeam(event.team2Id(), event.team2Name(), sportId)
 				: existing.map(FactBet::team2Id).orElse(null);
 
-		return new FactBet(event.betId(), dateId, bettingHouseId, sportId, leagueId, marketId, tipsterId, team1Id,
-				team2Id, event.stake(), event.odd(), event.profit(), event.status() == BetStatus.WON, event.status(),
-				betType, 1);
+		return new FactBet(event.betId(), placedDateKey, settledDateKey, bettingHouseId, sportId, leagueId, marketId,
+				tipsterId, team1Id, team2Id, event.stake(), event.odd(), event.profit(), event.status() == BetStatus.WON,
+				event.status(), betType, 1);
 	}
 
-	private void evictMetricsFor(Instant instant) {
-		LocalDate date = instant.atZone(DimensionResolver.CALENDAR_ZONE).toLocalDate();
-		Runnable eviction = () -> metricsCacheRepository.evict(date.getYear(), date.getMonthValue());
+	private void evictMetricsFor(int dateKey) {
+		evictMetricsFor(dateKey / 10_000, dateKey / 100 % 100);
+	}
+
+	private void evictMetricsFor(int year, int month) {
+		Runnable eviction = () -> metricsCacheRepository.evict(year, month);
 		if (!TransactionSynchronizationManager.isSynchronizationActive()) {
 			eviction.run();
 			return;

@@ -26,13 +26,12 @@ class JpaFactBetRepositoryMonthOrderTest {
 	@Test
 	void shouldReturnTheMonthlySeriesInChronologicalOrderWhateverOrderTheDatabaseUses() {
 		FactBetSpringDataRepository facts = mock(FactBetSpringDataRepository.class);
-		DailySegmentAggregateSpringDataRepository dailySums = mock(DailySegmentAggregateSpringDataRepository.class);
 		doReturn(List.of(month(2026, 9), month(2026, 10), month(2025, 12), month(2026, 8)))
 				.when(facts).aggregateByMonth(any(), any(), any(), any(), any(), any());
 		StatisticsFilter bySport = new StatisticsFilter(null, UUID.randomUUID(), null, null, null,
 				LocalDate.of(2025, 12, 1), LocalDate.of(2026, 10, 31));
 
-		assertThat(new JpaFactBetRepository(facts, dailySums).aggregateByMonth(bySport))
+		assertThat(new JpaFactBetRepository(facts).aggregateByMonth(bySport))
 				.extracting(month -> month.year() * 100 + month.month())
 				.containsExactly(202512, 202608, 202609, 202610);
 	}
